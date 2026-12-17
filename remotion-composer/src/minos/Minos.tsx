@@ -218,36 +218,45 @@ const Pill: React.FC<{ text: string; dur: number; at?: number }> = ({ text, dur,
   );
 };
 
-// Full-screen footage with slow push-in per clip and dark gradients for text.
-const FullVideo: React.FC<{ clips: Clip[]; dur: number }> = ({ clips, dur }) => {
-  const { fps } = useVideoConfig();
-  let acc = 0;
-  const seqs = clips.map((c, i) => {
-    const from = Math.round(acc * fps);
-    acc += c.dur;
-    const len = i === clips.length - 1 ? dur - from : Math.round(acc * fps) - from;
-    return { ...c, from, len };
+// One continuous footage track across all scenes; every clip crossfades in over XF frames.
+const XF = 12;
+const GLOBAL_CLIPS = (() => {
+  const out: { src: string; from: number; len: number; first: boolean }[] = [];
+  SCENES.forEach((sc, si) => {
+    let acc = sc.start;
+    const sceneEnd = CUTS[si + 1];
+    sc.clips.forEach((c, ci) => {
+      const from = Math.round(acc * FPS);
+      acc += c.dur;
+      const end = ci === sc.clips.length - 1 ? Math.round(sceneEnd * FPS) : Math.round(acc * FPS);
+      out.push({ src: c.src, from, len: end - from, first: si === 0 && ci === 0 });
+    });
   });
-  return (
-    <AbsoluteFill style={{ background: "#111" }}>
-      {seqs.map((c, i) => (
-        <Sequence key={i} from={c.from} durationInFrames={c.len}>
-          <ClipView src={c.src} len={c.len} />
-        </Sequence>
-      ))}
-      <AbsoluteFill style={{ background: "linear-gradient(180deg, rgba(0,0,0,0.72) 0%, rgba(0,0,0,0.45) 22%, rgba(0,0,0,0) 40%, rgba(0,0,0,0) 62%, rgba(0,0,0,0.55) 100%)" }} />
-    </AbsoluteFill>
-  );
-};
+  return out;
+})();
 
-const ClipView: React.FC<{ src: string; len: number }> = ({ src, len }) => {
+const FootageTrack: React.FC = () => (
+  <AbsoluteFill style={{ background: "#111" }}>
+    {GLOBAL_CLIPS.map((c, i) => {
+      const start = c.first ? 0 : c.from - XF;
+      const len = c.len + (c.first ? 0 : XF);
+      return (
+        <Sequence key={i} from={start} durationInFrames={len}>
+          <ClipView src={c.src} len={len} fade={c.first ? 0 : XF} />
+        </Sequence>
+      );
+    })}
+    <AbsoluteFill style={{ background: "linear-gradient(180deg, rgba(0,0,0,0.72) 0%, rgba(0,0,0,0.45) 22%, rgba(0,0,0,0) 40%, rgba(0,0,0,0) 62%, rgba(0,0,0,0.55) 100%)" }} />
+  </AbsoluteFill>
+);
+
+const ClipView: React.FC<{ src: string; len: number; fade: number }> = ({ src, len, fade }) => {
   const f = useCurrentFrame();
-  const z = interpolate(f, [0, len], [1.0, 1.07], clamp);
-  const flash = interpolate(f, [0, 5], [0.25, 0], clamp);
+  const z = interpolate(f, [0, len], [1.0, 1.06], clamp);
+  const op = fade > 0 ? interpolate(f, [0, fade], [0, 1], { ...clamp, easing: Easing.inOut(Easing.quad) }) : 1;
   return (
-    <AbsoluteFill>
+    <AbsoluteFill style={{ opacity: op }}>
       <OffthreadVideo muted src={staticFile(`minos/${src}.mp4`)} style={{ width: "100%", height: "100%", objectFit: "cover", transform: `scale(${z})` }} />
-      <AbsoluteFill style={{ background: "white", opacity: flash }} />
     </AbsoluteFill>
   );
 };
@@ -269,7 +278,6 @@ const EndBrand: React.FC<{ dur: number }> = ({ dur }) => {
 
 const SceneView: React.FC<{ s: SceneDef; dur: number }> = ({ s, dur }) => (
   <AbsoluteFill>
-    <FullVideo clips={s.clips} dur={dur} />
     <Header s={s} dur={s.end ? dur + 100 : dur} />
     {s.pill && <Pill text={s.pill} dur={s.end ? dur + 100 : dur} />}
     {s.end && <EndBrand dur={dur} />}
@@ -281,6 +289,7 @@ export const MinosGiay: React.FC = () => {
   const prog = f / TOTAL_FRAMES;
   return (
     <AbsoluteFill style={{ background: `linear-gradient(180deg, ${C.bgTop} 0%, ${C.bgMid} 45%, ${C.bgBot} 100%)` }}>
+      <FootageTrack />
       {SCENES.map((s, i) => {
         const from = Math.round(CUTS[i] * FPS);
         const dur = Math.round(CUTS[i + 1] * FPS) - from;
