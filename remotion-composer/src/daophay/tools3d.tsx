@@ -137,60 +137,133 @@ const toothedShape = (R: number, n: number, notch: number, bore: number, kind: "
 
 // ---------- tools ----------
 
-/** Indexable face mill (shell type), axis +Y, cutting face at y=0. */
+const MB = {
+  black: new THREE.MeshStandardMaterial({ color: "#1b1c1f", metalness: 0.7, roughness: 0.42 }),
+  blackDeep: new THREE.MeshStandardMaterial({ color: "#0b0b0d", metalness: 0.5, roughness: 0.6 }),
+  silver: new THREE.MeshStandardMaterial({ color: "#b9bdc3", metalness: 1, roughness: 0.24 }),
+  silverFace: new THREE.MeshStandardMaterial({ color: "#aeb2b8", metalness: 1, roughness: 0.38 }),
+  insert: new THREE.MeshStandardMaterial({ color: "#3b3d44", metalness: 0.85, roughness: 0.32 }),
+  hole: new THREE.MeshStandardMaterial({ color: "#060607", metalness: 0.2, roughness: 0.8 }),
+};
+
+const dShapes = (R: number, w: number) => {
+  // circle split by a drive slot of half-width w running along X
+  const mk = (sign: number) => {
+    const s = new THREE.Shape();
+    const a0 = Math.asin(w / R);
+    const start = sign > 0 ? a0 : Math.PI + a0;
+    const end = sign > 0 ? Math.PI - a0 : 2 * Math.PI - a0;
+    s.moveTo(Math.cos(start) * R, Math.sin(start) * R);
+    s.absarc(0, 0, R, start, end, false);
+    s.lineTo(Math.cos(start) * R, Math.sin(start) * R);
+    return s;
+  };
+  return [mk(1), mk(-1)];
+};
+
+const insertShape = (r: number) => {
+  // 6-corner trigon-like insert outline
+  const s = new THREE.Shape();
+  for (let i = 0; i <= 6; i++) {
+    const a = (i / 6) * Math.PI * 2 + Math.PI / 6;
+    const rr = i % 2 ? r * 0.86 : r;
+    const x = Math.cos(a) * rr;
+    const y = Math.sin(a) * rr;
+    if (i === 0) s.moveTo(x, y);
+    else s.lineTo(x, y);
+  }
+  return s;
+};
+
+/**
+ * Indexable face mill modelled on DIJET EXSIX (shell type, 7 teeth):
+ * black body with drive slot on top, silver head with radial lugs,
+ * dark 6-corner inserts screwed at each lug's outer bottom corner.
+ * Axis +Y, cutting face at y=0, radius R.
+ */
 export const FaceMill: React.FC<{
   R?: number;
   n?: number;
   spin?: number;
   insertT?: (i: number) => number; // 0..1 fly-in progress per insert
   gold?: boolean;
-}> = ({ R = 1, n = 6, spin = 0, insertT, gold }) => {
-  const body = useMemo(() => {
-    const g = new THREE.ExtrudeGeometry(toothedShape(R, n, R * 0.24, R * 0.3, "pocket"), {
-      depth: R * 0.62,
-      bevelEnabled: true,
-      bevelThickness: 0.02,
-      bevelSize: 0.02,
-      bevelSegments: 2,
-      curveSegments: 48,
-    });
-    g.rotateX(-Math.PI / 2);
-    g.translate(0, 0.02, 0);
-    return g;
-  }, [R, n]);
-  const insertGeo = useMemo(() => new THREE.BoxGeometry(R * 0.3, R * 0.3, R * 0.09), [R]);
+}> = ({ R = 1, n = 7, spin = 0, insertT }) => {
+  const g = useMemo(() => {
+    const lugShape = new THREE.Shape();
+    lugShape.moveTo(0.5, 0);
+    lugShape.lineTo(0.94, 0);
+    lugShape.lineTo(0.96, 0.03);
+    lugShape.lineTo(0.96, 0.5);
+    lugShape.lineTo(0.5, 0.5);
+    lugShape.lineTo(0.5, 0);
+    const lug = new THREE.ExtrudeGeometry(lugShape, { depth: 0.3, bevelEnabled: true, bevelSize: 0.015, bevelThickness: 0.015, bevelSegments: 2 });
+    lug.translate(0, 0, -0.15);
+    const top = new THREE.ExtrudeGeometry(dShapes(0.88, 0.13), { depth: 0.13, bevelEnabled: true, bevelSize: 0.015, bevelThickness: 0.015, bevelSegments: 2, curveSegments: 48 });
+    top.rotateX(-Math.PI / 2);
+    const ins = new THREE.ExtrudeGeometry(insertShape(0.14), { depth: 0.07, bevelEnabled: true, bevelSize: 0.01, bevelThickness: 0.01, bevelSegments: 2 });
+    ins.translate(0, 0, -0.035);
+    const face = new THREE.RingGeometry(0.2, 0.8, 64);
+    face.rotateX(Math.PI / 2);
+    return { lug, top, ins, face };
+  }, []);
   return (
-    <group rotation={[0, spin, 0]}>
-      <mesh geometry={body} material={M.steel} />
-      {/* upper hub with chamfer */}
-      <mesh position={[0, R * 0.62 + R * 0.17, 0]} material={M.steel}>
-        <cylinderGeometry args={[R * 0.62, R * 0.74, R * 0.34, 64, 1, true]} />
+    <group rotation={[0, spin, 0]} scale={R}>
+      {/* silver cutting face with bore */}
+      <mesh geometry={g.face} material={MB.silverFace} position={[0, 0.001, 0]} />
+      <mesh position={[0, 0.11, 0]} material={MB.silverFace}>
+        <cylinderGeometry args={[0.8, 0.8, 0.22, 64, 1, true]} />
       </mesh>
-      <mesh position={[0, R * 0.96, 0]} rotation={[-Math.PI / 2, 0, 0]} material={M.steel}>
-        <ringGeometry args={[R * 0.3, R * 0.62, 64]} />
+      <mesh position={[0, 0.45, 0]} material={MB.hole}>
+        <cylinderGeometry args={[0.2, 0.2, 0.9, 32, 1, true]} />
       </mesh>
-      <mesh position={[0, R * 0.97, 0]} material={M.screw}>
-        <boxGeometry args={[R * 1.1, R * 0.04, R * 0.16]} />
+      <mesh position={[0, 0.02, 0]} rotation={[Math.PI / 2, 0, 0]} material={MB.silver}>
+        <ringGeometry args={[0.2, 0.27, 48]} />
       </mesh>
-      <mesh position={[0, R * 0.5, 0]} material={M.steelDark}>
-        <cylinderGeometry args={[R * 0.3, R * 0.3, R * 0.98, 48, 1, true]} />
+      {/* black core between lugs (chip gullets) */}
+      <mesh position={[0, 0.33, 0]} material={MB.black}>
+        <cylinderGeometry args={[0.74, 0.74, 0.5, 64]} />
+      </mesh>
+      {/* upper black body + chamfer */}
+      <mesh position={[0, 0.7, 0]} material={MB.black}>
+        <cylinderGeometry args={[0.9, 0.95, 0.26, 72]} />
+      </mesh>
+      <mesh position={[0, 0.575, 0]} material={MB.black}>
+        <cylinderGeometry args={[0.95, 0.74, 0.03, 72]} />
+      </mesh>
+      {/* top with drive slot */}
+      <mesh geometry={g.top} material={MB.black} position={[0, 0.83, 0]} />
+      <mesh position={[0, 0.86, 0]} material={MB.blackDeep}>
+        <boxGeometry args={[1.72, 0.06, 0.26]} />
+      </mesh>
+      <mesh position={[0, 0.975, 0]} rotation={[-Math.PI / 2, 0, 0]} material={MB.hole}>
+        <circleGeometry args={[0.2, 32]} />
       </mesh>
       {Array.from({ length: n }).map((_, i) => {
-        const a = (i / n) * Math.PI * 2 + (0.16 / n) * Math.PI * 2;
+        const a = (i / n) * Math.PI * 2;
         const p = insertT ? insertT(i) : 1;
         const fly = 1 - p;
-        const r = R * 0.9 + fly * 2.2;
         return (
-          <group
-            key={i}
-            position={[Math.cos(a) * r, R * 0.1 - fly * 1.6, -Math.sin(a) * r]}
-            rotation={[0, a + Math.PI / 2 + fly * 3, fly * 2]}
-            scale={p <= 0 ? 0.0001 : 1}
-          >
-            <mesh geometry={insertGeo} material={gold ? M.insertGold : M.insert} position={[0, 0, 0]} />
-            <mesh position={[0, 0, R * 0.05]} rotation={[Math.PI / 2, 0, 0]} material={M.screw}>
-              <cylinderGeometry args={[R * 0.055, R * 0.055, R * 0.02, 16]} />
+          <group key={i} rotation={[0, a, 0]}>
+            {/* lug: extruded in local X (radial) / Y (axial), thickness along Z (tangential) */}
+            <mesh geometry={g.lug} material={MB.silver} />
+            {/* coolant / screw holes on the lug */}
+            <mesh position={[0.965, 0.3, 0.0]} rotation={[0, 0, Math.PI / 2]} material={MB.hole}>
+              <cylinderGeometry args={[0.03, 0.03, 0.02, 16]} />
             </mesh>
+            <mesh position={[0.72, 0.32, 0.17]} rotation={[Math.PI / 2, 0, 0]} material={MB.hole}>
+              <cylinderGeometry args={[0.025, 0.025, 0.02, 16]} />
+            </mesh>
+            {/* insert on the leading face, outer-bottom corner */}
+            <group
+              position={[0.88 + fly * 1.8, 0.09 - fly * 1.4, 0.2 + fly * 0.6]}
+              rotation={[fly * 3, fly * 2, 0.15]}
+              scale={p <= 0 ? 0.0001 : 1}
+            >
+              <mesh geometry={g.ins} material={MB.insert} />
+              <mesh position={[0, 0, 0.045]} rotation={[Math.PI / 2, 0, 0]} material={MB.hole}>
+                <cylinderGeometry args={[0.03, 0.03, 0.01, 6]} />
+              </mesh>
+            </group>
           </group>
         );
       })}

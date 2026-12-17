@@ -1,14 +1,14 @@
 import React, { useMemo } from "react";
 import * as THREE from "three";
-import { AbsoluteFill, Easing, Img, Sequence, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
+import { AbsoluteFill, Audio, Easing, Img, Sequence, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
 import { ThreeCanvas } from "@remotion/three";
 import { C, SANS, SERIF, Header, Pill, Card, clamp, ease } from "./DaoPhay";
 import { Env, Cam, Lights, FaceMill, EndMill, ThreadMill, SideCutter, Chips, M } from "./tools3d";
 
-// Narration segment lengths (seconds, estimated at a natural reading pace).
-// Replace with the real voice-over durations when the recording arrives.
-const VO = [5.6, 6.18, 6.14, 6.41, 10.4, 3.26, 5.24, 7.41, 7.82, 6.26, 6.37, 4.0].map((d) => d * 1.2);
-const seg = (i: number) => Math.round((VO[i] + 0.8) * 30);
+// Narration segment boundaries (seconds) in the user's voice-over (public/daophay/voice.wav),
+// placed at the pauses between script paragraphs.
+const BOUNDS = [0, 6.74, 13.55, 21.98, 29.54, 41.58, 45.76, 53.15, 61.67, 71.16, 78.12, 85.47, 89.72];
+const seg = (i: number) => Math.round(BOUNDS[i + 1] * 30) - Math.round(BOUNDS[i] * 30);
 // scene -> narration segments
 const SCENE_SEGS = [[0], [1], [2], [3], [4], [5], [6], [7], [8, 9], [10], [11]];
 export const SCENE_DUR = SCENE_SEGS.map((s, i) => s.reduce((a, k) => a + seg(k), 0) + (i === SCENE_SEGS.length - 1 ? 45 : 0));
@@ -240,8 +240,8 @@ const S3b: React.FC<SP> = ({ dur }) => (
     <Stage3D dur={dur}>
       <FaceMillCut dur={dur} close />
     </Stage3D>
-    <Tag x={330} y={TOP + 395} text="lưỡi chính" at={14} side="l" len={40} />
-    <Tag x={560} y={TOP + 520} text="lưỡi phụ · mặt đầu" at={50} side="r" len={70} />
+    <Tag x={300} y={TOP + 360} text="lưỡi chính" at={14} side="l" len={40} />
+    <Tag x={640} y={TOP + 450} text="lưỡi phụ · mặt đầu" at={50} side="r" len={50} />
     <Pill text="nhiều lưỡi cùng cắt: năng suất cao, mặt nhẵn" at={90} dur={dur} />
     <Card
       rows={[
@@ -517,6 +517,7 @@ export const DaoPhay3D: React.FC = () => {
           <Scene dur={SCENE_DUR[i]} />
         </Sequence>
       ))}
+      <Audio src={staticFile("daophay/voice.wav")} />
       <div style={{ position: "absolute", top: 0, left: 0, height: 8, width: `${(f / TOTAL_3D) * 100}%`, background: C.red, opacity: 0.85 }} />
     </AbsoluteFill>
   );
