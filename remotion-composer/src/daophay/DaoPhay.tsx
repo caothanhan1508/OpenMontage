@@ -12,6 +12,7 @@ import {
   useVideoConfig,
 } from "remotion";
 import { continueRender, delayRender } from "remotion";
+import { FONT_DATA } from "./fontData";
 
 const FONT_FILES: [string, string, string, string][] = [];
 for (const sub of ["latin", "latin-ext", "vietnamese"]) {
@@ -24,7 +25,8 @@ if (typeof document !== "undefined") {
   const handle = delayRender("fonts");
   Promise.all(
     FONT_FILES.map(([fam, file, weight, style]) => {
-      const ff = new FontFace(fam, `url(${staticFile(`daophay/fonts/${file}.woff2`)}) format("woff2")`, { weight, style });
+      const bin = Uint8Array.from(atob(FONT_DATA[file]), (c) => c.charCodeAt(0));
+      const ff = new FontFace(fam, bin.buffer, { weight, style });
       document.fonts.add(ff);
       return ff.load();
     }),
@@ -66,16 +68,20 @@ const useSceneFade = (dur: number) => {
   return { f, out };
 };
 
-const Header: React.FC<{ kicker: string; title: string; sub: string; dur: number; titleSize?: number }> = ({
+export const Header: React.FC<{ kicker: string; title: string; sub: string; dur: number; titleSize?: number; enter?: boolean; exit?: boolean }> = ({
   kicker,
   title,
   sub,
   dur,
   titleSize = 74,
+  enter = true,
+  exit = true,
 }) => {
-  const { f, out } = useSceneFade(dur);
+  const sf = useSceneFade(dur);
+  const f = sf.f;
+  const out = exit ? sf.out : 1;
   const item = (delay: number) => {
-    const p = interpolate(f, [delay, delay + 14], [0, 1], { ...clamp, easing: ease });
+    const p = enter ? interpolate(f, [delay, delay + 14], [0, 1], { ...clamp, easing: ease }) : 1;
     return {
       opacity: p * out,
       transform: `translateY(${(1 - p) * 26 + (1 - out) * -14}px)`,
@@ -106,7 +112,7 @@ const Header: React.FC<{ kicker: string; title: string; sub: string; dur: number
   );
 };
 
-const Pill: React.FC<{ text: string; at: number; dur: number; top?: number }> = ({ text, at, dur, top = 1255 }) => {
+export const Pill: React.FC<{ text: string; at: number; dur: number; top?: number }> = ({ text, at, dur, top = 1255 }) => {
   const { f, out } = useSceneFade(dur);
   const { fps } = useVideoConfig();
   const s = spring({ frame: f - at, fps, config: { damping: 14, stiffness: 160 } });
@@ -135,7 +141,7 @@ const Pill: React.FC<{ text: string; at: number; dur: number; top?: number }> = 
   );
 };
 
-const Card: React.FC<{ rows: [string, string][]; at: number; dur: number; top?: number; gap?: number }> = ({
+export const Card: React.FC<{ rows: [string, string][]; at: number; dur: number; top?: number; gap?: number }> = ({
   rows,
   at,
   dur,
@@ -184,7 +190,7 @@ const Card: React.FC<{ rows: [string, string][]; at: number; dur: number; top?: 
 };
 
 // Stage for the illustration: enters with a soft scale/blur, leaves with a slide.
-const Stage: React.FC<{ dur: number; children: React.ReactNode; top?: number; height?: number }> = ({
+export const Stage: React.FC<{ dur: number; children: React.ReactNode; top?: number; height?: number }> = ({
   dur,
   children,
   top = 500,
@@ -212,7 +218,7 @@ const Stage: React.FC<{ dur: number; children: React.ReactNode; top?: number; he
   );
 };
 
-const Defs: React.FC = () => (
+export const Defs: React.FC = () => (
   <defs>
     <linearGradient id="metal" x1="0" x2="1">
       <stop offset="0" stopColor="#5f6368" />
@@ -248,7 +254,7 @@ const Defs: React.FC = () => (
   </defs>
 );
 
-const Label: React.FC<{ x: number; y: number; text: string; o?: number; anchor?: "start" | "middle" | "end"; size?: number; color?: string; italic?: boolean }> = ({
+export const Label: React.FC<{ x: number; y: number; text: string; o?: number; anchor?: "start" | "middle" | "end"; size?: number; color?: string; italic?: boolean }> = ({
   x,
   y,
   text,
