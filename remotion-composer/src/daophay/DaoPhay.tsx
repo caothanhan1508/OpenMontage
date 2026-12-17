@@ -30,11 +30,11 @@ if (typeof document !== "undefined") {
     }),
   ).then(() => continueRender(handle)).catch((e) => { console.error(e); continueRender(handle); });
 }
-const SERIF = "SpitSerif, serif";
-const SANS = "SpitSans, sans-serif";
+export const SERIF = "SpitSerif, serif";
+export const SANS = "SpitSans, sans-serif";
 
 // Palette sampled from the reference video
-const C = {
+export const C = {
   bgTop: "#f5ede9",
   bgMid: "#ebe8e9",
   bgBot: "#dee0e4",
@@ -49,14 +49,14 @@ const C = {
   red: "#d42027",
 };
 
-const FPS = 30;
-const AUDIO_DELAY = 6;
-const AUDIO = [4.45, 4.14, 3.96, 7.43, 8.5, 6.89, 8.74, 9.37];
-const DUR = AUDIO.map((d, i) => Math.round((d + 0.75) * FPS) + AUDIO_DELAY + (i === AUDIO.length - 1 ? 45 : 0));
+export const FPS = 30;
+export const AUDIO_DELAY = 6;
+export const AUDIO = [4.45, 4.14, 3.96, 7.43, 8.5, 6.89, 8.74, 9.37];
+export const DUR = AUDIO.map((d, i) => Math.round((d + 0.75) * FPS) + AUDIO_DELAY + (i === AUDIO.length - 1 ? 45 : 0));
 export const TOTAL_FRAMES = DUR.reduce((a, b) => a + b, 0);
 
-const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
-const ease = Easing.bezier(0.22, 1, 0.36, 1);
+export const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
+export const ease = Easing.bezier(0.22, 1, 0.36, 1);
 
 // ---------- shared pieces ----------
 
@@ -273,7 +273,7 @@ const Label: React.FC<{ x: number; y: number; text: string; o?: number; anchor?:
   </text>
 );
 
-const appear = (f: number, at: number, len = 12) => interpolate(f, [at, at + len], [0, 1], { ...clamp, easing: ease });
+export const appear = (f: number, at: number, len = 12) => interpolate(f, [at, at + len], [0, 1], { ...clamp, easing: ease });
 
 // Face-mill side view centred at x, body bottom at y
 const FaceMill: React.FC<{ x: number; y: number; w?: number; f: number }> = ({ x, y, w = 230, f }) => {
