@@ -25,7 +25,15 @@ for (const sub of ["latin", "latin-ext", "vietnamese"]) {
   FONT_FILES.push(["SpitSans", `montserrat-${sub}-700-normal`, "700", "normal"]);
 }
 if (typeof document !== "undefined") {
-  const handle = delayRender("fonts");
+  const handle = delayRender("fonts", { timeoutInMilliseconds: 60000 });
+  let done = false;
+  const finish = () => {
+    if (!done) {
+      done = true;
+      continueRender(handle);
+    }
+  };
+  setTimeout(finish, 8000);
   Promise.all(
     FONT_FILES.map(([fam, file, weight, style]) => {
       const bin = Uint8Array.from(atob(FONT_DATA[file]), (c) => c.charCodeAt(0));
@@ -34,10 +42,10 @@ if (typeof document !== "undefined") {
       return ff.load();
     }),
   )
-    .then(() => continueRender(handle))
+    .then(finish)
     .catch((e) => {
       console.error(e);
-      continueRender(handle);
+      finish();
     });
 }
 const SERIF = "SpitSerif, serif";
@@ -168,13 +176,13 @@ const Header: React.FC<{ s: SceneDef; dur: number }> = ({ s, dur }) => {
     return { opacity: p * out, transform: `translateY(${(1 - p) * 26 + (1 - out) * -14}px)` };
   };
   return (
-    <div style={{ position: "absolute", top: 290, left: 50, right: 50, height: 270, textAlign: "center", display: "flex", flexDirection: "column", justifyContent: "flex-start" }}>
-      <div style={{ ...item(0), fontFamily: SANS, fontWeight: 700, fontSize: 32, letterSpacing: 2.5, color: C.kicker }}>{s.kicker}</div>
-      <div style={{ ...item(3), fontFamily: SERIF, fontWeight: 700, fontSize: s.titleSize ?? 76, lineHeight: 1.12, color: C.title, marginTop: 8 }}>
+    <div style={{ position: "absolute", top: 325, left: 50, right: 50, textAlign: "center", textShadow: "0 3px 18px rgba(0,0,0,0.55)" }}>
+      <div style={{ ...item(0), display: "inline-block", fontFamily: SANS, fontWeight: 700, fontSize: 32, letterSpacing: 2.5, color: "white", background: C.red, padding: "8px 20px", borderRadius: 8, textShadow: "none" }}>{s.kicker}</div>
+      <div style={{ ...item(3), fontFamily: SERIF, fontWeight: 700, fontSize: (s.titleSize ?? 76) + 6, lineHeight: 1.12, color: "white", marginTop: 18 }}>
         {s.title}
       </div>
       {s.sub && (
-        <div style={{ ...item(7), fontFamily: SERIF, fontStyle: "italic", fontWeight: 500, fontSize: 38, color: C.sub, marginTop: 10 }}>{s.sub}</div>
+        <div style={{ ...item(7), fontFamily: SERIF, fontStyle: "italic", fontWeight: 500, fontSize: 42, color: "#ffe3e0", marginTop: 12 }}>{s.sub}</div>
       )}
     </div>
   );
@@ -186,7 +194,7 @@ const Pill: React.FC<{ text: string; dur: number; at?: number }> = ({ text, dur,
   const out = interpolate(f, [dur - 8, dur], [1, 0], clamp);
   const s = spring({ frame: f - at, fps, config: { damping: 14, stiffness: 160 } });
   return (
-    <div style={{ position: "absolute", top: 1585, left: 0, right: 0, display: "flex", justifyContent: "center" }}>
+    <div style={{ position: "absolute", top: 1440, left: 0, right: 0, display: "flex", justifyContent: "center" }}>
       <div
         style={{
           opacity: Math.min(1, s * 1.4) * out,
@@ -210,12 +218,9 @@ const Pill: React.FC<{ text: string; dur: number; at?: number }> = ({ text, dur,
   );
 };
 
-// Video card: rounded footage window with a red top border, slow push-in per clip.
-const VideoCard: React.FC<{ clips: Clip[]; dur: number }> = ({ clips, dur }) => {
-  const f = useCurrentFrame();
+// Full-screen footage with slow push-in per clip and dark gradients for text.
+const FullVideo: React.FC<{ clips: Clip[]; dur: number }> = ({ clips, dur }) => {
   const { fps } = useVideoConfig();
-  const enter = spring({ frame: f, fps, config: { damping: 18, stiffness: 120 } });
-  const out = interpolate(f, [dur - 8, dur], [1, 0], clamp);
   let acc = 0;
   const seqs = clips.map((c, i) => {
     const from = Math.round(acc * fps);
@@ -224,35 +229,21 @@ const VideoCard: React.FC<{ clips: Clip[]; dur: number }> = ({ clips, dur }) => 
     return { ...c, from, len };
   });
   return (
-    <div
-      style={{
-        position: "absolute",
-        top: 590,
-        left: 70,
-        width: 940,
-        height: 940,
-        borderRadius: 22,
-        overflow: "hidden",
-        borderTop: `8px solid ${C.red}`,
-        boxShadow: "0 22px 50px rgba(40,40,60,0.22)",
-        background: "#111",
-        opacity: Math.min(1, enter * 1.3) * out,
-        transform: `translateY(${(1 - enter) * 40}px) scale(${0.96 + 0.04 * enter})`,
-      }}
-    >
+    <AbsoluteFill style={{ background: "#111" }}>
       {seqs.map((c, i) => (
-        <Sequence key={i} from={c.from} durationInFrames={c.len} layout="none">
+        <Sequence key={i} from={c.from} durationInFrames={c.len}>
           <ClipView src={c.src} len={c.len} />
         </Sequence>
       ))}
-    </div>
+      <AbsoluteFill style={{ background: "linear-gradient(180deg, rgba(0,0,0,0.72) 0%, rgba(0,0,0,0.45) 22%, rgba(0,0,0,0) 40%, rgba(0,0,0,0) 62%, rgba(0,0,0,0.55) 100%)" }} />
+    </AbsoluteFill>
   );
 };
 
 const ClipView: React.FC<{ src: string; len: number }> = ({ src, len }) => {
   const f = useCurrentFrame();
   const z = interpolate(f, [0, len], [1.0, 1.07], clamp);
-  const flash = interpolate(f, [0, 5], [0.35, 0], clamp);
+  const flash = interpolate(f, [0, 5], [0.25, 0], clamp);
   return (
     <AbsoluteFill>
       <OffthreadVideo muted src={staticFile(`minos/${src}.mp4`)} style={{ width: "100%", height: "100%", objectFit: "cover", transform: `scale(${z})` }} />
@@ -278,8 +269,8 @@ const EndBrand: React.FC<{ dur: number }> = ({ dur }) => {
 
 const SceneView: React.FC<{ s: SceneDef; dur: number }> = ({ s, dur }) => (
   <AbsoluteFill>
+    <FullVideo clips={s.clips} dur={dur} />
     <Header s={s} dur={s.end ? dur + 100 : dur} />
-    <VideoCard clips={s.clips} dur={s.end ? dur + 100 : dur} />
     {s.pill && <Pill text={s.pill} dur={s.end ? dur + 100 : dur} />}
     {s.end && <EndBrand dur={dur} />}
   </AbsoluteFill>
@@ -290,7 +281,6 @@ export const MinosGiay: React.FC = () => {
   const prog = f / TOTAL_FRAMES;
   return (
     <AbsoluteFill style={{ background: `linear-gradient(180deg, ${C.bgTop} 0%, ${C.bgMid} 45%, ${C.bgBot} 100%)` }}>
-      <Img src={staticFile("minos/logo.png")} style={{ position: "absolute", top: 130, left: 540 - 61, width: 122 }} />
       {SCENES.map((s, i) => {
         const from = Math.round(CUTS[i] * FPS);
         const dur = Math.round(CUTS[i + 1] * FPS) - from;
@@ -300,6 +290,9 @@ export const MinosGiay: React.FC = () => {
           </Sequence>
         );
       })}
+      <div style={{ position: "absolute", top: 120, left: 540 - 80, width: 160, height: 160, borderRadius: 80, background: "rgba(255,255,255,0.92)", display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 6px 24px rgba(0,0,0,0.3)", opacity: interpolate(f, [TOTAL_FRAMES - 75, TOTAL_FRAMES - 55], [1, 0], clamp) }}>
+        <Img src={staticFile("minos/logo.png")} style={{ width: 112 }} />
+      </div>
       <Audio src={staticFile("minos/voice.wav")} />
       <div style={{ position: "absolute", top: 0, left: 0, height: 8, width: `${prog * 100}%`, background: C.red, opacity: 0.85 }} />
     </AbsoluteFill>
