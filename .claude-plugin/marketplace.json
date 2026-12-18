@@ -1,0 +1,25 @@
+{
+  "name": "thanhan-video-skills",
+  "description": "Tất cả skill từ 2 repo fork: OpenMontage (.agents/skills) và OpenCreator / KrillinAI (skills/)",
+  "owner": {
+    "name": "caothanhan1508"
+  },
+  "plugins": [
+    {
+      "name": "openmontage",
+      "source": "./",
+      "description": "Toàn bộ skill trong .agents/skills của OpenMontage (ffmpeg, remotion, hyperframes, gsap, threejs, elevenlabs, kling, seedance...)",
+      "skills": ["./.agents/skills/"]
+    },
+    {
+      "name": "krillinai",
+      "source": {
+        "source": "git-subdir",
+        "url": "caothanhan1508/opencreator",
+        "path": "skills"
+      },
+      "description": "Các skill KrillinAI CLI từ OpenCreator: cli, tts, subtitle, cover, render dọc/ngang, pipeline",
+      "skills": ["./"]
+    }
+  ]
+}
